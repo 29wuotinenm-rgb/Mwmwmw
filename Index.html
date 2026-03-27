@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en-ES">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>My Handwriting App</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f0e6d6; min-height: 100vh; padding: 16px; touch-action: none; }
+        .app { max-width: 900px; margin: 0 auto; }
+        h1 { text-align: center; font-size: 28px; margin-bottom: 8px; color: #2c2c2c; }
+        .subtitle { text-align: center; color: #777; margin-bottom: 20px; font-size: 14px; }
+
+        /* Tabs */
+        .tabs { display: flex; gap: 4px; margin-bottom: 16px; }
+        .tab { flex: 1; padding: 12px; text-align: center; background: #e0d5c5; border: none; border-radius: 10px 10px 0 0; font-size: 15px; font-weight: 600; cursor: pointer; color: #666; transition: all .2s; }
+        .tab.active { background: #fff; color: #333; box-shadow: 0 -2px 8px rgba(0,0,0,.06); }
+
+        .panel { display: none; background: #fff; border-radius: 0 0 14px 14px; padding: 20px; box-shadow: 0 4px 20px rgba(0,0,0,.08); }
+        .panel.active { display: block; }
+
+        /* Draw panel */
+        .char-selector { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; align-items: center; }
+        .char-btn { width: 40px; height: 40px; border: 2px solid #ddd; border-radius: 8px; background: #fafafa; font-size: 18px; font-weight: 600; cursor: pointer; transition: all .15s; display: flex; align-items: center; justify-content: center; }
+        .char-btn:hover { border-color: #999; background: #f0f0f0; }
+        .char-btn.active { border-color: #4CAF50; background: #e8f5e9; color: #2e7d32; }
+        .char-btn.has-glyph { border-color: #81c784; background: #f1f8e9; }
+        .char-btn.has-glyph::after { content: ''; position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; background: #4CAF50; border-radius: 50%; }
+        .char-btn { position: relative; }
+
+        .char-group-label { font-size: 12px; color: #999; font-weight: 600; text-transform: uppercase; width: 100%; margin-top: 6px; }
+
+        .canvas-area { position: relative; margin-bottom: 16px; }
+        #drawCanvas { border: 3px solid #ccc; border-radius: 12px; background: #fffef8; width: 100%; cursor: crosshair; touch-action: none; display: block; }
+        .canvas-label { position: absolute; top: 12px; left: 16px; font-size: 48px; color: #e0e0e0; font-weight: 700; pointer-events: none; user-select: none; }
+        .canvas-hint { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); color: #ccc; font-size: 18px; pointer-events: none; user-select: none; }
+
+        .draw-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+        .btn { padding: 10px 20px; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; transition: all .15s; }
+        .btn:active { transform: scale(.97); }
+        .btn-clear { background: #f5f5f5; color: #666; }
+        .btn-clear:hover { background: #eee; }
+        .btn-save { background: #4CAF50; color: #fff; }
+        .btn-save:hover { background: #43a047; }
+        .btn-delete { background: #ff5252; color: #fff; font-size: 13px; padding: 6px 12px; }
+        .btn-delete:hover { background: #e53935; }
+        .variant-count { font-size: 14px; color: #888; margin-left: auto; }
+
+        .glyph-preview { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+        .glyph-thumb { position: relative; border: 2px solid #e0e0e0; border-radius: 8px; padding: 4px; background: #fafafa; }
+        .glyph-thumb img { height: 50px; display: block; }
+        .glyph-thumb .delete-x { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; background: #ff5252; color: #fff; border: none; border-radius: 50%; font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; line-height: 1; }
+
+        /* Type panel */
+        .type-area textarea { width: 100%; height: 120px; font-size: 18px; padding: 14px; border: 2px solid #ddd; border-radius: 10px; resize: vertical; font-family: inherit; }
+        .type-area textarea:focus { outline: none; border-color: #4CAF50; }
+        .size-control { display: flex; align-items: center; gap: 12px; margin: 14px 0; font-size: 14px; color: #666; }
+        .size-control input[type=range] { flex: 1; max-width: 200px; }
+
+        .output-area { margin-top: 16px; padding: 30px 20px; background: #fdf8ef; border: 2px dashed #d4c4a8; border-radius: 12px; min-height: 180px; line-height: 1.6; }
+        .hw-line { display: flex; flex-wrap: wrap; align-items: baseline; }
+        .hw-char { display: inline-block; vertical-align: baseline; }
+        .hw-char img { display: block; }
+        .hw-space { display: inline-block; }
+        .download-bar { margin-top: 14px; display: flex; gap: 10px; }
+        .btn-download { background: #2196F3; color: #fff; }
+        .btn-download:hover { background: #1e88e5; }
+
+        /* Gallery panel */
+        .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 10px; }
+        .gallery-cell { border: 2px solid #e8e8e8; border-radius: 10px; padding: 8px; text-align: center; background: #fafafa; min-height: 90px; }
+        .gallery-cell .label { font-size: 13px; font-weight: 700; color: #555; margin-bottom: 6px; }
+        .gallery-cell img { max-height: 45px; max-width: 100%; }
+        .gallery-cell .empty { color: #ccc; font-size: 24px; }
+        .gallery-actions { margin-bottom: 16px; display: flex; gap: 10px; }
+        .btn-danger { background: #ff5252; color: #fff; }
+        .btn-export { background: #ff9800; color: #fff; }
+
+        @media (max-width: 600px) {
+            body { padding: 8px; }
+            .char-btn { width: 34px; height: 34px; font-size: 15px; }
+            h1 { font-size: 22px; }
+        }
+    </style>
+</head>
+<body>
+<div class="app">
+    <h1>My Handwriting</h1>
+    <p class="subtitle">Draw each letter, then type in your own handwriting</p>
+
+    <div class="tabs">
+        <button class="tab active" data-tab="draw">Draw Letters</button>
+        <button class="tab" data-tab="type">Type</button>
+        <button class="tab" data-tab="gallery">Gallery</button>
+    </div>
+
+    <!-- DRAW PANEL -->
+    <div class="panel active" id="panel-draw">
+        <div class="char-group-label">Uppercase</div>
+        <div class="char-selector" id="upper-chars"></div>
+        <div class="char-group-label">Lowercase</div>
+        <div class="char-selector" id="lower-chars"></div>
+        <div class="char-group-label">Spanish / Acentos</div>
+        <div class="char-selector" id="spanish-chars"></div>
+        <div class="char-group-label">Numbers &amp; Symbols</div>
+        <div class="char-selector" id="symbol-chars"></div>
+
+        <div class="canvas-area">
+            <canvas id="drawCanvas" width="800" height="300"></canvas>
+            <div class="canvas-label" id="canvasLabel">A</div>
+            <div class="canvas-hint" id="canvasHint">Draw the letter here</div>
+        </div>
+
+        <div class="draw-actions">
+            <button class="btn btn-clear" onclick="clearCanvas()">Clear</button>
+            <button class="btn btn-save" onclick="saveGlyph()">Save Letter</button>
+            <span class="variant-count" id="variantCount">0 / 3 saved</span>
+        </div>
+
+        <div class="glyph-preview" id="glyphPreview"></div>
+    </div>
+
+    <!-- TYPE PANEL -->
+    <div class="panel" id="panel-type">
+        <div class="type-area">
+            <textarea id="inputText" placeholder="Start typing... your handwriting appears below in real time.">Hello World!</textarea>
+        </div>
+        <div class="size-control">
+            <label>Size:</label>
+            <input type="range" id="sizeSlider" min="30" max="150" value="70">
+            <span id="sizeValue">70px</span>
+        </div>
+        <div id="output" class="output-area">
+            <div id="hwOutput"></div>
+        </div>
+        <div class="download-bar">
+            <button class="btn btn-download" onclick="downloadImage()">Download as PNG</button>
+        </div>
+    </div>
+
+    <!-- GALLERY PANEL -->
+    <div class="panel" id="panel-gallery">
+        <div class="gallery-actions">
+            <button class="btn btn-danger" onclick="clearAllGlyphs()">Clear All Glyphs</button>
+            <button class="btn btn-export" onclick="exportGlyphs()">Export Data</button>
+            <label class="btn" style="background:#9c27b0;color:#fff;cursor:pointer;">
+                Import Data
+                <input type="file" accept=".json" style="display:none;" onchange="importGlyphs(event)">
+            </label>
+        </div>
+        <div class="gallery-grid" id="galleryGrid"></div>
+    </div>
+</div>
+
+<script>
+// --- State ---
+const ALL_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,!?\'"-:;()@#&+ÁÉÍÓÚÜÑáéíóúüñ¿¡'.split('');
+let glyphs = {}; // key -> [{dataURL}]
+let currentChar = 'A';
+let hasStrokes = false;
+
+// --- Canvas ---
+const canvas = document.getElementById('drawCanvas');
+const ctx = canvas.getContext('2d', { willReadFrequently: true });
+let isDrawing = false, lastX = 0, lastY = 0;
+
+function getPos(e) {
+    const r = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / r.width;
+    const scaleY = canvas.height / r.height;
+    const t = e.touches ? e.touches[0] : e;
+    return [(t.clientX - r.left) * scaleX, (t.clientY - r.top) * scaleY];
+}
+
+function startDraw(e) {
+    e.preventDefault();
+    isDrawing = true;
+    [lastX, lastY] = getPos(e);
+    hasStrokes = true;
+    document.getElementById('canvasHint').style.display = 'none';
+}
+function doDraw(e) {
+    if (!isDrawing) return;
+    e.preventDefault();
+    const [x, y] = getPos(e);
+    ctx.strokeStyle = '#1a1a1a';
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(lastX, lastY);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    lastX = x; lastY = y;
+}
+function endDraw(e) { e.preventDefault(); isDrawing = false; }
+
+canvas.addEventListener('mousedown', startDraw);
+canvas.addEventListener('mousemove', doDraw);
+canvas.addEventListener('mouseup', endDraw);
+canvas.addEventListener('mouseleave', endDraw);
+canvas.addEventListener('touchstart', startDraw, { passive: false });
+canvas.addEventListener('touchmove', doDraw, { passive: false });
+canvas.addEventListener('touchend', endDraw, { passive: false });
+
+function clearCanvas() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    hasStrokes = false;
+    document.getElementById('canvasHint').style.display = '';
+}
+
+function cropCanvas() {
+    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const d = img.data;
+    let minX = canvas.width, minY = canvas.height, maxX = 0, maxY = 0;
+    for (let y = 0; y < canvas.height; y++) {
+        for (let x = 0; x < canvas.width; x++) {
+            if (d[(y * canvas.width + x) * 4 + 3] > 10) {
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+            }
+        }
+    }
+    if (minX > maxX) return null;
+    const pad = 6;
+    const w = maxX - minX + 1 + pad * 2;
+    const h = maxY - minY + 1 + pad * 2;
+    const c2 = document.createElement('canvas');
+    c2.width = w; c2.height = h;
+    c2.getContext('2d').drawImage(canvas, minX - pad, minY - pad, w, h, 0, 0, w, h);
+    return c2;
+}
+
+// --- Glyph management ---
+function saveGlyph() {
+    if (!hasStrokes) return showToast('Draw something first!');
+    if (!glyphs[currentChar]) glyphs[currentChar] = [];
+    if (glyphs[currentChar].length >= 3) return showToast('Max 3 variants. Delete one first.');
+
+    const cropped = cropCanvas();
+    if (!cropped) return;
+
+    glyphs[currentChar].push({ dataURL: cropped.toDataURL('image/png') });
+    persist();
+    clearCanvas();
+    updateCharButtons();
+    updatePreview();
+    showToast(`Saved "${currentChar}" (${glyphs[currentChar].length}/3)`);
+    autoAdvance();
+}
+
+function deleteVariant(idx) {
+    if (glyphs[currentChar]) {
+        glyphs[currentChar].splice(idx, 1);
+        if (glyphs[currentChar].length === 0) delete glyphs[currentChar];
+        persist();
+        updateCharButtons();
+        updatePreview();
+    }
+}
+
+function autoAdvance() {
+    const idx = ALL_CHARS.indexOf(currentChar);
+    if (idx < ALL_CHARS.length - 1 && (!glyphs[ALL_CHARS[idx + 1]] || glyphs[ALL_CHARS[idx + 1]].length === 0)) {
+        selectChar(ALL_CHARS[idx + 1]);
+    }
+}
+
+function selectChar(ch) {
+    currentChar = ch;
+    document.getElementById('canvasLabel').textContent = ch;
+    clearCanvas();
+    updateCharButtons();
+    updatePreview();
+}
+
+function updateCharButtons() {
+    document.querySelectorAll('.char-btn').forEach(b => {
+        const ch = b.dataset.char;
+        b.classList.toggle('active', ch === currentChar);
+        b.classList.toggle('has-glyph', !!glyphs[ch] && glyphs[ch].length > 0);
+    });
+    const count = glyphs[currentChar] ? glyphs[currentChar].length : 0;
+    document.getElementById('variantCount').textContent = `${count} / 3 saved`;
+}
+
+function updatePreview() {
+    const container = document.getElementById('glyphPreview');
+    container.innerHTML = '';
+    const variants = glyphs[currentChar] || [];
+    variants.forEach((v, i) => {
+        const div = document.createElement('div');
+        div.className = 'glyph-thumb';
+        div.innerHTML = `<img src="${v.dataURL}" alt="variant ${i+1}"><button class="delete-x" onclick="deleteVariant(${i})">&times;</button>`;
+        container.appendChild(div);
+    });
+}
+
+// --- Char selector buttons ---
+function buildCharButtons() {
+    const uppers = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+    const lowers = 'abcdefghijklmnopqrstuvwxyz'.split('');
+    const spanish = 'ÁÉÍÓÚÜÑáéíóúüñ¿¡'.split('');
+    const symbols = '0123456789.,!?\'"-:;()@#&+'.split('');
+
+    function fill(containerId, chars) {
+        const el = document.getElementById(containerId);
+        chars.forEach(ch => {
+            const btn = document.createElement('button');
+            btn.className = 'char-btn';
+            btn.dataset.char = ch;
+            btn.textContent = ch;
+            btn.onclick = () => selectChar(ch);
+            el.appendChild(btn);
+        });
+    }
+    fill('upper-chars', uppers);
+    fill('lower-chars', lowers);
+    fill('spanish-chars', spanish);
+    fill('symbol-chars', symbols);
+}
+
+// --- Tabs ---
+document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById('panel-' + tab.dataset.tab).classList.add('active');
+        if (tab.dataset.tab === 'type') renderHandwriting();
+        if (tab.dataset.tab === 'gallery') buildGallery();
+    });
+});
+
+// --- Render handwriting ---
+function renderHandwriting() {
+    const out = document.getElementById('hwOutput');
+    out.innerHTML = '';
+    const text = document.getElementById('inputText').value;
+    const size = parseInt(document.getElementById('sizeSlider').value);
+    if (!text) return;
+
+    const lines = text.split('\n');
+    lines.forEach(line => {
+        const lineDiv = document.createElement('div');
+        lineDiv.className = 'hw-line';
+
+        const words = line.split(' ');
+        words.forEach((word, wi) => {
+            for (const ch of word) {
+                const key = ch;
+                const span = document.createElement('span');
+                span.className = 'hw-char';
+
+                if (glyphs[key] && glyphs[key].length > 0) {
+                    const variant = glyphs[key][Math.floor(Math.random() * glyphs[key].length)];
+                    const img = document.createElement('img');
+                    img.src = variant.dataURL;
+                    img.style.height = size + 'px';
+                    const rot = (Math.random() * 3 - 1.5);
+                    const yShift = (Math.random() * 4 - 2);
+                    img.style.transform = `rotate(${rot}deg) translateY(${yShift}px)`;
+                    img.style.marginRight = Math.random() * 2 + 'px';
+                    span.appendChild(img);
+                } else {
+                    span.textContent = ch;
+                    span.style.fontSize = size + 'px';
+                    span.style.fontFamily = 'serif';
+                    span.style.color = '#bbb';
+                }
+                lineDiv.appendChild(span);
+            }
+            if (wi < words.length - 1) {
+                const sp = document.createElement('span');
+                sp.className = 'hw-space';
+                sp.style.width = (size * 0.4) + 'px';
+                lineDiv.appendChild(sp);
+            }
+        });
+        out.appendChild(lineDiv);
+    });
+}
+
+// Live preview
+document.getElementById('inputText').addEventListener('input', renderHandwriting);
+document.getElementById('sizeSlider').addEventListener('input', function() {
+    document.getElementById('sizeValue').textContent = this.value + 'px';
+    renderHandwriting();
+});
+
+// --- Download ---
+function downloadImage() {
+    const el = document.getElementById('output');
+    const c = document.createElement('canvas');
+    const ratio = 2;
+    c.width = el.scrollWidth * ratio;
+    c.height = el.scrollHeight * ratio;
+    const cx = c.getContext('2d');
+    cx.scale(ratio, ratio);
+    cx.fillStyle = '#fdf8ef';
+    cx.fillRect(0, 0, el.scrollWidth, el.scrollHeight);
+
+    // Simple rasterization: use html2canvas-like approach via foreignObject
+    const svgData = `<svg xmlns="http://www.w3.org/2000/svg" width="${el.scrollWidth}" height="${el.scrollHeight}">
+        <foreignObject width="100%" height="100%">
+            <div xmlns="http://www.w3.org/1999/xhtml">${el.innerHTML}</div>
+        </foreignObject>
+    </svg>`;
+
+    // Fallback: canvas from images
+    renderToCanvas(c, cx, ratio).then(() => {
+        const a = document.createElement('a');
+        a.download = 'my-handwriting.png';
+        a.href = c.toDataURL('image/png');
+        a.click();
+    });
+}
+
+async function renderToCanvas(c, cx, ratio) {
+    const out = document.getElementById('hwOutput');
+    const lines = out.querySelectorAll('.hw-line');
+    let y = 20;
+    for (const line of lines) {
+        let x = 20;
+        const lineHeight = parseInt(document.getElementById('sizeSlider').value) + 10;
+        for (const span of line.children) {
+            if (span.classList.contains('hw-space')) {
+                x += parseFloat(span.style.width) || 20;
+                continue;
+            }
+            const img = span.querySelector('img');
+            if (img) {
+                const h = parseFloat(img.style.height);
+                const aspect = img.naturalWidth / img.naturalHeight;
+                const w = h * aspect;
+                await new Promise(resolve => {
+                    if (img.complete) { resolve(); return; }
+                    img.onload = resolve;
+                });
+                cx.drawImage(img, x, y, w, h);
+                x += w + 2;
+            } else {
+                cx.fillStyle = '#bbb';
+                cx.font = `${parseFloat(span.style.fontSize) || 60}px serif`;
+                cx.fillText(span.textContent, x, y + lineHeight * 0.8);
+                x += cx.measureText(span.textContent).width + 2;
+            }
+        }
+        y += lineHeight;
+    }
+}
+
+// --- Gallery ---
+function buildGallery() {
+    const grid = document.getElementById('galleryGrid');
+    grid.innerHTML = '';
+    ALL_CHARS.forEach(ch => {
+        const cell = document.createElement('div');
+        cell.className = 'gallery-cell';
+        cell.innerHTML = `<div class="label">${ch === ' ' ? 'SPC' : ch}</div>`;
+        if (glyphs[ch] && glyphs[ch].length > 0) {
+            glyphs[ch].forEach(v => {
+                const img = document.createElement('img');
+                img.src = v.dataURL;
+                cell.appendChild(img);
+            });
+        } else {
+            cell.innerHTML += '<div class="empty">-</div>';
+        }
+        cell.style.cursor = 'pointer';
+        cell.onclick = () => {
+            selectChar(ch);
+            document.querySelector('[data-tab="draw"]').click();
+        };
+        grid.appendChild(cell);
+    });
+}
+
+function clearAllGlyphs() {
+    if (!confirm('Delete ALL drawn letters? This cannot be undone.')) return;
+    glyphs = {};
+    persist();
+    buildGallery();
+    updateCharButtons();
+    updatePreview();
+    showToast('All glyphs cleared');
+}
+
+function exportGlyphs() {
+    const blob = new Blob([JSON.stringify(glyphs)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.download = 'my-handwriting-glyphs.json';
+    a.href = URL.createObjectURL(blob);
+    a.click();
+}
+
+function importGlyphs(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function() {
+        try {
+            const data = JSON.parse(reader.result);
+            glyphs = data;
+            persist();
+            updateCharButtons();
+            updatePreview();
+            buildGallery();
+            showToast('Glyphs imported!');
+        } catch (err) {
+            showToast('Invalid file');
+        }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+}
+
+// --- Persistence ---
+function persist() { localStorage.setItem('hw-glyphs', JSON.stringify(glyphs)); }
+function loadGlyphs() {
+    try { glyphs = JSON.parse(localStorage.getItem('hw-glyphs')) || {}; } catch { glyphs = {}; }
+}
+
+// --- Toast ---
+function showToast(msg) {
+    let t = document.getElementById('toast');
+    if (!t) {
+        t = document.createElement('div');
+        t.id = 'toast';
+        t.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:12px 24px;border-radius:8px;font-size:15px;z-index:999;transition:opacity .3s;';
+        document.body.appendChild(t);
+    }
+    t.textContent = msg;
+    t.style.opacity = '1';
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => { t.style.opacity = '0'; }, 2000);
+}
+
+// --- Init ---
+buildCharButtons();
+loadGlyphs();
+selectChar('A');
+</script>
+</body>
+</html>
